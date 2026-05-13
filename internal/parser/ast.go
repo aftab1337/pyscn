@@ -137,6 +137,10 @@ type Node struct {
 	Module    string   // For imports
 	Names     []string // For imports
 	Level     int      // For relative imports
+
+	// Target is the target node for with statements (as pattern alias)
+	// e.g., in `with cm() as (a, b):`, Target would be the tuple (a, b)
+	Target    *Node    // For with statement alias targets
 }
 
 // NewNode creates a new AST node

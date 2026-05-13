@@ -1862,7 +1862,14 @@ func (b *ASTBuilder) populateWithItemFromAsPattern(node *Node, tsNode *sitter.No
 	}
 
 	if alias := b.getChildByFieldName(tsNode, "alias"); alias != nil {
-		node.Name = b.getNodeText(alias)
+		// Build alias as AST node (handles simple identifiers, tuples, lists, starred patterns)
+		node.Target = b.buildNode(alias)
+		// For simple identifier aliases (single Name child), also set Name for backward compatibility
+		if node.Target != nil && len(node.Target.Children) == 1 {
+			if nameChild := node.Target.Children[0]; nameChild.Type == NodeName {
+				node.Name = nameChild.Name
+			}
+		}
 	}
 	return node
 }

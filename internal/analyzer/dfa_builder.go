@@ -532,11 +532,14 @@ func (b *DFABuilder) extractWithTargetDefs(stmt *parser.Node, block *BasicBlock,
 	// Look for WithItem children
 	for _, child := range stmt.Children {
 		if child != nil && child.Type == parser.NodeWithItem {
-			// WithItem stores the alias in Name, not in Children[1]
-			// The parser populates node.Name with the alias from the "as" pattern
-			if child.Name != "" {
-				ref := NewVarReference(child.Name, DefKindWithTarget, block, stmt, pos)
-				defs = append(defs, ref)
+			// WithItem stores the alias target in Target field (built as AST node)
+			// This allows proper handling of tuple/list unpacking like:
+			//   with cm() as (a, b):  -> defines a, b
+			//   with cm() as [a, *rest]:  -> defines a, rest
+			if child.Target != nil && len(child.Target.Children) > 0 {
+				// Target is the as_pattern node; actual target is the first child
+				actualTarget := child.Target.Children[0]
+				defs = append(defs, b.extractNamesFromTarget(actualTarget, DefKindWithTarget, block, stmt, pos)...)
 			}
 		}
 	}
@@ -607,6 +610,15 @@ func (b *DFABuilder) extractNamesFromTarget(target *parser.Node, kind DefUseKind
 				if elem != nil && elem.Type != "," && string(elem.Type) != "," {
 					defs = append(defs, b.extractNamesFromTarget(elem, kind, block, stmt, pos)...)
 				}
+			}
+		}
+		// Handle list_splat_pattern and tuple_splat_pattern for with statement unpacking
+		// e.g., with cm() as [a, *rest]: or with cm() as (a, *rest):
+		if string(target.Type) == "list_splat" || string(target.Type) == "list_splat_pattern" ||
+			string(target.Type) == "tuple_splat" || string(target.Type) == "tuple_splat_pattern" {
+			// These have an identifier child
+			for _, elem := range target.Children {
+				defs = append(defs, b.extractNamesFromTarget(elem, kind, block, stmt, pos)...)
 			}
 		}
 	}

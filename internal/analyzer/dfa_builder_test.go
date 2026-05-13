@@ -340,6 +340,70 @@ with open(src) as inp, open(dst) as out:
 		assert.Len(t, chainOut.Defs, 1)
 		assert.Equal(t, DefKindWithTarget, chainOut.Defs[0].Kind)
 	})
+
+	t.Run("Build_AsyncWithStatement_ExtractsAliasTarget", func(t *testing.T) {
+		source := `
+async with open(path) as f:
+    data = await f.read()
+`
+		cfg := buildCFGForDFA(t, source)
+		builder := NewDFABuilder()
+		info, err := builder.Build(cfg)
+
+		require.NoError(t, err)
+
+		// 'f' should be extracted as a DefKindWithTarget definition
+		chainF := info.Chains["f"]
+		require.NotNil(t, chainF, "'f' should be in variable chains")
+		assert.Len(t, chainF.Defs, 1)
+		assert.Equal(t, DefKindWithTarget, chainF.Defs[0].Kind)
+	})
+
+	t.Run("Build_WithStatement_TupleUnpacking", func(t *testing.T) {
+		source := `
+with get_coords() as (x, y):
+    print(x, y)
+`
+		cfg := buildCFGForDFA(t, source)
+		builder := NewDFABuilder()
+		info, err := builder.Build(cfg)
+
+		require.NoError(t, err)
+
+		// 'x' and 'y' should both be extracted as DefKindWithTarget definitions
+		chainX := info.Chains["x"]
+		require.NotNil(t, chainX, "'x' should be in variable chains")
+		assert.Len(t, chainX.Defs, 1)
+		assert.Equal(t, DefKindWithTarget, chainX.Defs[0].Kind)
+
+		chainY := info.Chains["y"]
+		require.NotNil(t, chainY, "'y' should be in variable chains")
+		assert.Len(t, chainY.Defs, 1)
+		assert.Equal(t, DefKindWithTarget, chainY.Defs[0].Kind)
+	})
+
+	t.Run("Build_WithStatement_ListUnpacking", func(t *testing.T) {
+		source := `
+with get_items() as [first, *rest]:
+    print(first, rest)
+`
+		cfg := buildCFGForDFA(t, source)
+		builder := NewDFABuilder()
+		info, err := builder.Build(cfg)
+
+		require.NoError(t, err)
+
+		// 'first' and 'rest' should both be extracted as DefKindWithTarget definitions
+		chainFirst := info.Chains["first"]
+		require.NotNil(t, chainFirst, "'first' should be in variable chains")
+		assert.Len(t, chainFirst.Defs, 1)
+		assert.Equal(t, DefKindWithTarget, chainFirst.Defs[0].Kind)
+
+		chainRest := info.Chains["rest"]
+		require.NotNil(t, chainRest, "'rest' should be in variable chains")
+		assert.Len(t, chainRest.Defs, 1)
+		assert.Equal(t, DefKindWithTarget, chainRest.Defs[0].Kind)
+	})
 }
 
 func TestDFAFeatureComparison(t *testing.T) {
